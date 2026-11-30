@@ -91,7 +91,7 @@ The case this table exists for is a hand-off naming a record the store has alrea
 
 Offer the shortlist, the recommendation with the reason behind it, and an explicit option to choose none of them. A session may legitimately open on something the store has never heard of.
 
-Once the owner has chosen, find the feature the record belongs to, which is the feature of the requirements it implements. If it has one, switch to that feature's branch, or create the branch if this is the feature's first task, before taking the record. The section "Branches" in [`{{RULES_DOC}}`]({{RULES_DOC}}) says why the switch comes first. Then take it:
+Once the owner has chosen, find the feature the record belongs to, which is the feature of the requirements it implements. If it has one, switch to that feature's branch, or create the branch if this is the feature's first task, before taking the record. If the feature's branch has already merged, Step 1 does not list it, so check the feature of the chosen record rather than relying on that list. The branch is then opened again as the section "Branches" says, by fast-forwarding it to the main branch or by creating it again from the main branch. The section "Branches" in [`{{RULES_DOC}}`]({{RULES_DOC}}) says why the switch comes first. Then take it:
 
 ```bash
 jtrek checkout --id R-0142        # or --new, for an item that does not exist yet

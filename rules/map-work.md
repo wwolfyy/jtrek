@@ -78,7 +78,7 @@ flowchart TD
 
 - **Started by:** The session starts this node once the owner has chosen a record that belongs to a feature, and before it takes the work.
 - **May change:** It switches the working tree to the branch `feature/<slug>`, or creates that branch from the main branch.
-- **Does:** It switches to the feature's branch. When the record is the feature's first task, it creates the branch from the main branch first. A later task of the same feature switches to the branch that already exists. The switch comes before the checkout, because the checkout reads the record and the next free id from the registry on the current branch, and only the feature's branch holds the rows written there.
+- **Does:** It switches to the feature's branch. When the record is the feature's first task, it creates the branch from the main branch first. A later task of the same feature switches to the branch that already exists. When the branch has already merged, the node opens it again: it fast-forwards the branch to the main branch, or creates the branch again from the main branch if it was deleted. The switch comes before the checkout, because the checkout reads the record and the next free id from the registry on the current branch, and only the feature's branch holds the rows written there.
 - **Reads:** It reads the record's `related` and the requirements it implements, and the list of branches.
 - **Produces:** It produces a working tree on the feature's branch.
 

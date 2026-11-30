@@ -14,6 +14,7 @@ The rest of this file covers installing jtrek, setting up a project, what a work
 
 - **Node.js 24 or later.** jtrek uses only Node's built-in modules and has no dependencies, so nothing is compiled during installation.
 - **git.** The store is meant to live in a git repository, and several checks compare it against git's history.
+- **macOS or Linux.** jtrek is developed on macOS. Windows is untested and unsupported, so commands may fail there or write files that the gates then reject.
 ## Installing jtrek
 
 A release of jtrek is a git tag in the public repository [`wwolfyy/jtrek`](https://github.com/wwolfyy/jtrek), such as `v0.2.0`. A release is installed globally with npm, directly from its tag. The installed copy is fixed: it does not change until a different tag is installed. `git ls-remote --tags https://github.com/wwolfyy/jtrek` lists the tags.
@@ -32,7 +33,7 @@ npm i -g "git+file:///path/to/jtrek#v0.2.0"
 
 The text after `#` is the tag's name, including its leading `v`. To confirm the installation, run `jtrek --version`, which prints the version without the `v`, for example `0.2.0`.
 
-The npm package is named `jtrek`, but it is not published on the npm registry, where the name `jtrek` belongs to an unrelated package. Install jtrek from a tag, as shown above.
+The npm package is named `jtrek`, but it is not published on the npm registry. Install jtrek from a tag, as shown above.
 
 jtrek was called jtrack before it was renamed. ⚠️ **Never run `npm i -g jtrack` or `npx jtrack`.** The name `jtrack` on the npm registry belongs to an unrelated package, so either command would fetch a different tool.
 
@@ -93,7 +94,7 @@ In a project set up with `--claude`, a session is driven by five slash commands 
 2. **The work.** The agent checks the chosen record out, does the work, and writes what it found into the store. Each finding worth keeping becomes a record of its own, including a defect it noticed and did not fix, or an approach it tried and rejected.
    - **`/jtrek-plan`** is for planning: writing or revising the plan or the spec. The agent interviews the owner and records what the owner agrees to.
    - **`/jtrek-code`** is for writing code. The agent states each behaviour as a requirement, asks the owner to agree to it, writes a test that fails, then writes the code that makes the test pass.
-   - **`/jtrek-review`** sets up the review of a finished feature or plan section, before it merges. It opens a task for the review and one for each of its stages, and ends the session. Each stage then runs as a skill of its own, in a new session the owner starts, and the owner may skip any of the first three with `--skip`. In **`/jtrek-review-refactor`**, a session that has not seen the writing refactors the code against the project's coding standards and commits. In **`/jtrek-review-cross`**, an agent from another family of models reviews the result against the requirements and the architecture document. In **`/jtrek-review-arbitrate`**, a session that has not seen the writing checks each of that reviewer's findings against the code and gives it a verdict, without removing any. In **`/jtrek-review-report`**, the owner reads a report that opens with how hard the change would be to reverse and names every stage that did not run, and the owner's go-ahead is the merge.
+   - **`/jtrek-review`** sets up the review of a finished feature or plan section, before it merges. It opens a task for the review and one for each of its stages, and ends the session. Each stage then runs as a skill of its own, in a new session the owner starts, and the owner may skip any of the first three with `--skip`. In **`/jtrek-review-refactor`**, a session that has not seen the writing refactors the code against the project's coding standards and commits, and it records each objection that no standard covers without changing the code for it. In **`/jtrek-review-cross`**, an agent from another family of models reviews the result against the requirements and the architecture document. In **`/jtrek-review-arbitrate`**, a session that has not seen the writing checks each of that reviewer's findings and each of the refactoring review's objections against the code and gives it a verdict, without removing any. In **`/jtrek-review-report`**, the owner reads a report that opens with how hard the change would be to reverse and names every stage that did not run, and the owner's go-ahead is the merge. When the owner chooses findings to fix instead, **`/jtrek-review-fix`** fixes each of them in a new session, with a failing test first and one commit each, and the owner's go-ahead on the list of fixes is the merge.
 3. **`/jtrek-handoff`** closes a session. The agent checks in its records, rewrites the hand-off to say where things stand, and runs the gates. Before committing, it shows the owner the work that belongs to no feature, because no feature review covers that work.
 
 The owner's part is to choose the work, to answer the questions the agent records for the owner, and to agree to or reject the requirements the agent proposes. `jtrek start` lists the open questions, and the dashboard of `jtrek view` shows both the open questions and the proposed requirements.
@@ -150,6 +151,7 @@ To find out which release a machine has, run `jtrek --version`. To see which rel
 - `jtrek start` and `jtrek handoff` gather what a session needs when it opens and when it closes.
 - `jtrek plan progress` reports each plan section's progress.
 - `jtrek cross-review` starts the cross-family reviewer of a finished feature or plan section. It runs the agent named in the `cross_review` block of `jtrek.json` read-only, and prints the agent's report.
+- `jtrek review-model` compares the model that the session of a review stage runs on with the model that the `review` block of `jtrek.json` names for that stage. It warns when they differ, and it writes nothing.
 - `jtrek check`, `jtrek build --check` and `jtrek agent --check` are the gates.
 - `jtrek migrate` rebuilds a store for a newer release's format.
 
@@ -162,10 +164,10 @@ After setup, the documents under `jtrek/docs/` in the project describe the store
 - `rules.md` covers the rules for writing to the store.
 - `schema.md` covers every field of a record and how records relate to each other.
 - `glossary.md` defines the terms these documents use.
-- `opening-a-session.md`, `closing-a-session.md`, `session.md`, `planning.md`, `writing-code.md`, `reviewing.md`, `review-refactor.md`, `review-cross.md`, `review-arbitrate.md` and `review-report.md` hold the procedures the slash commands load.
+- `opening-a-session.md`, `closing-a-session.md`, `session.md`, `planning.md`, `writing-code.md`, `reviewing.md`, `review-refactor.md`, `review-cross.md`, `review-arbitrate.md`, `review-report.md` and `review-fix.md` hold the procedures the slash commands load.
 - `map-overall.md` draws the whole of jtrek's workflow conceptually, from adopting jtrek to the review of a finished feature. It shows only the nodes that do work and the questions that decide which work is done.
 - `map-work.md` draws one session of code or other work, from the branch it runs on to the close of the session. It has a flowchart, a card for each node and a table of the principles each node holds.
-- `map-review.md` draws the review of a finished feature or plan section, whose set-up and four stages each run in a session of their own. It has a flowchart, a card for each node and a table of the principles each node holds.
+- `map-review.md` draws the review of a finished feature or plan section, whose set-up and stages each run in a session of their own. It has a flowchart, a card for each node and a table of the principles each node holds.
 
 ## Terms of use
 

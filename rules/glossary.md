@@ -58,6 +58,8 @@ This file defines the terms that the rules and the session procedures use and th
 
 **Requirement.** A requirement is a record of type `requirement`, holding in `statement` one testable statement of what the product must do. It is `planned` once the owner has agreed to it, and in force while `done` and not superseded. It reaches `done` only once a passing test verifies it, and [`{{CODING_DOC}}`]({{CODING_DOC}}) says how. A task names the ones it meets under `implements` in `related`.
 
+**`review` block.** A `review` block is an optional object in `jtrek.json` that names, under `models`, the model that the session of each stage of a review runs on. The keys of `models` are `refactor`, `cross`, `arbitrate`, `report`, `fix` and `final-refactor`, and each is optional. `jtrek review-model` compares the model a session gives with the one the block names for its stage, and warns when they differ. The reviewer that the cross-family stage starts is named by the **`cross_review` block** instead.
+
 **Revision (`rev`).** A revision is a new **row** carrying the same `id` as an existing record and a higher `rev` number. Adding one is the only way to change a record. The earlier rows stay exactly as they were, so nothing in the store is ever edited or deleted.
 
 **Row.** A row is one line in `registry.ndjson`, holding a record's `id`, `type`, `status`, `title`, `note` and the other fields. Every record has one. A row is what `jtrek query` searches, so information that is not in a row cannot be found.

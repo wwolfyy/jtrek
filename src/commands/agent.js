@@ -55,6 +55,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { UsageError } from '../errors.js';
 import { createLogger } from '../logger.js';
+import { findOnWindowsPath } from '../program.js';
 import { readText, withLineEndingsOf } from '../text.js';
 
 const logger = createLogger('jtrek/agent');
@@ -294,6 +295,7 @@ export function targets(store, { instructions = null } = {}) {
     reviewCrossDoc: path.join(store.dir, 'docs', 'review-cross.md'),
     reviewArbitrateDoc: path.join(store.dir, 'docs', 'review-arbitrate.md'),
     reviewReportDoc: path.join(store.dir, 'docs', 'review-report.md'),
+    reviewFixDoc: path.join(store.dir, 'docs', 'review-fix.md'),
     mapOverallDoc: path.join(store.dir, 'docs', 'map-overall.md'),
     mapWorkDoc: path.join(store.dir, 'docs', 'map-work.md'),
     mapReviewDoc: path.join(store.dir, 'docs', 'map-review.md'),
@@ -330,6 +332,7 @@ export function targets(store, { instructions = null } = {}) {
     reviewCrossSkillFile: path.join(store.projectRoot, '.claude', 'skills', 'jtrek-review-cross', 'SKILL.md'),
     reviewArbitrateSkillFile: path.join(store.projectRoot, '.claude', 'skills', 'jtrek-review-arbitrate', 'SKILL.md'),
     reviewReportSkillFile: path.join(store.projectRoot, '.claude', 'skills', 'jtrek-review-report', 'SKILL.md'),
+    reviewFixSkillFile: path.join(store.projectRoot, '.claude', 'skills', 'jtrek-review-fix', 'SKILL.md'),
     settingsFile: path.join(store.projectRoot, '.claude', 'settings.json'),
     toolsRuleFile: path.join(store.projectRoot, '.claude', 'rules', 'jtrek.md'),
 
@@ -344,6 +347,7 @@ export function targets(store, { instructions = null } = {}) {
     relativeReviewCrossDoc: path.join(relativeStore, 'docs', 'review-cross.md'),
     relativeReviewArbitrateDoc: path.join(relativeStore, 'docs', 'review-arbitrate.md'),
     relativeReviewReportDoc: path.join(relativeStore, 'docs', 'review-report.md'),
+    relativeReviewFixDoc: path.join(relativeStore, 'docs', 'review-fix.md'),
     relativeMapOverallDoc: path.join(relativeStore, 'docs', 'map-overall.md'),
     relativeMapWorkDoc: path.join(relativeStore, 'docs', 'map-work.md'),
     relativeMapReviewDoc: path.join(relativeStore, 'docs', 'map-review.md'),
@@ -410,6 +414,7 @@ function renderTemplate(name, store) {
     .replaceAll('{{REVIEW_CROSS_DOC}}', t.relativeReviewCrossDoc)
     .replaceAll('{{REVIEW_ARBITRATE_DOC}}', t.relativeReviewArbitrateDoc)
     .replaceAll('{{REVIEW_REPORT_DOC}}', t.relativeReviewReportDoc)
+    .replaceAll('{{REVIEW_FIX_DOC}}', t.relativeReviewFixDoc)
     .replaceAll('{{MAP_OVERALL_DOC}}', t.relativeMapOverallDoc)
     .replaceAll('{{MAP_WORK_DOC}}', t.relativeMapWorkDoc)
     .replaceAll('{{MAP_REVIEW_DOC}}', t.relativeMapReviewDoc)
@@ -574,8 +579,9 @@ export function renderCodingDoc(store, { frontmatter }) {
  * procedure, replacing the review of one record that `R-000409` had built. The copy beside the
  * store serves every agent. Since `R-000530`, this procedure only sets the review up, and each
  * stage of the review runs in a session of its own. The procedure also keeps the list of one-way
- * doors that the report and the closing procedure both use, and Part B, which `jtrek cross-review`
- * hands to the cross-family reviewer.
+ * doors that the report and the closing procedure both use. The cross-family reviewer's
+ * instructions, which were once its Part B, moved under `R-000705` into the procedure of the
+ * cross-family stage, because each stage's instructions are kept in that stage's document.
  */
 export function renderReviewingDoc(store, { frontmatter }) {
   const text = renderTemplate('reviewing.md', store);
@@ -592,8 +598,10 @@ export function renderReviewingDoc(store, { frontmatter }) {
  * stage a session of its own with a task record of its own, so that a stage which reaches the hard
  * threshold stops and resumes the way any other record does. The owner's report and the merge
  * became a fourth stage, `review-report.md`, because a report placed at the end of the arbitration
- * would have nowhere to run when the arbitration is skipped. `template` is the file name in
- * `rules/`, such as `review-refactor.md`.
+ * would have nowhere to run when the arbitration is skipped. `R-000704` added a fix stage,
+ * `review-fix.md`, which runs after the report only when the owner chooses findings to fix, so that
+ * the fixes are made in a session of their own, with a failing test first. `template` is the file
+ * name in `rules/`, such as `review-refactor.md`.
  */
 export function renderReviewStageDoc(template, store, { frontmatter }) {
   const text = renderTemplate(template, store);
@@ -1126,14 +1134,16 @@ export function userSettingsPath(env = process.env) {
  * The function searches the `PATH` of the current process, but Claude Code may run the hook with a
  * different `PATH`. It therefore catches a command that is missing from the machine altogether,
  * which is the usual case. A command it finds may still be missing from the hook's environment.
+ *
+ * On Windows it uses the same search as `jtrek cross-review`, which also reads a PATH directory
+ * written inside double quotes (R-000725). Windows has no executable bit to check, so that search
+ * only requires a file.
  */
-export function commandOnPath(name, env = process.env) {
-  const extensions = process.platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
+export function commandOnPath(name, env = process.env, platform = process.platform) {
+  if (platform === 'win32') return findOnWindowsPath(name, env);
   for (const dir of (env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
-    for (const extension of extensions) {
-      const candidate = path.join(dir, `${name}${extension}`);
-      if (isExecutableFile(candidate)) return candidate;
-    }
+    const candidate = path.join(dir, name);
+    if (isExecutableFile(candidate)) return candidate;
   }
   return null;
 }
@@ -1247,6 +1257,7 @@ function regeneratedDocs(store, t) {
     { file: t.reviewCrossDoc, render: () => renderReviewStageDoc('review-cross.md', store, { frontmatter: false }) },
     { file: t.reviewArbitrateDoc, render: () => renderReviewStageDoc('review-arbitrate.md', store, { frontmatter: false }) },
     { file: t.reviewReportDoc, render: () => renderReviewStageDoc('review-report.md', store, { frontmatter: false }) },
+    { file: t.reviewFixDoc, render: () => renderReviewStageDoc('review-fix.md', store, { frontmatter: false }) },
     { file: t.mapOverallDoc, render: () => renderMapDoc('map-overall.md', store) },
     { file: t.mapWorkDoc, render: () => renderMapDoc('map-work.md', store) },
     { file: t.mapReviewDoc, render: () => renderMapDoc('map-review.md', store) },
@@ -1273,6 +1284,7 @@ function claudeSkills(store, t) {
     { file: t.reviewCrossSkillFile, render: () => renderReviewStageDoc('review-cross.md', store, { frontmatter: true }) },
     { file: t.reviewArbitrateSkillFile, render: () => renderReviewStageDoc('review-arbitrate.md', store, { frontmatter: true }) },
     { file: t.reviewReportSkillFile, render: () => renderReviewStageDoc('review-report.md', store, { frontmatter: true }) },
+    { file: t.reviewFixSkillFile, render: () => renderReviewStageDoc('review-fix.md', store, { frontmatter: true }) },
   ];
 }
 

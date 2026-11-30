@@ -38,7 +38,9 @@ flowchart TD
   TASKS --> END
   OTHER --> END
   CODE --> END
-  ROWN --> END
+  ROWN -->|"fixes chosen"| RFIX["Fixes the owner chose<br/>[[ /jtrek-review-fix ]]"]
+  RFIX --> ROWN
+  ROWN -->|"go-ahead"| END
   END(["Close the session<br/>[[ /jtrek-handoff ]]"]) --> START
   TASKS -.->|"the tasks"| Q4
   CODE -.->|"a finished feature"| RSET
@@ -50,7 +52,7 @@ flowchart TD
   class PLAN,SPEC,TASKS planning
   class OTHER other
   class CODE code
-  class RSET,RREF,RCROSS,RARB,RREP,ROWN review
+  class RSET,RREF,RCROSS,RARB,RREP,ROWN,RFIX review
 ```
 
 ---

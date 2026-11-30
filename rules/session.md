@@ -48,9 +48,11 @@ Six steps, in this order. The first two record the work, the next three close th
 
 ## A stage of a review stops the same way
 
-The review of a finished feature or plan section runs each of its stages in a session of its own, and each stage has a task record of its own, as [`{{REVIEWING_DOC}}`]({{REVIEWING_DOC}}) sets up. A stage that reaches the hard threshold therefore follows the six steps above for its own task, and the next session resumes it through `in-progress` like any other record. The owner's report and the owner's changes are the work of the review task itself, so a stop there follows the six steps for the review task.
+The review of a finished feature or plan section runs each of its stages in a session of its own, and each stage has a task record of its own, as [`{{REVIEWING_DOC}}`]({{REVIEWING_DOC}}) sets up. A stage that reaches the hard threshold therefore follows the six steps above for its own task, and the next session resumes it through `in-progress` like any other record. The owner's report is the work of the review task itself, so a stop there follows the six steps for the review task.
 
-Each stage saves its work as it goes, so that the prose file and the note can say exactly where it stopped. The refactoring review commits each refactoring separately. The cross-family review writes the reviewer's whole report into its task's prose file before it records any finding. The arbitration writes the verdicts of each batch of findings into their records before it starts the next batch.
+The fixes the owner chose in the report are made by the fix stage, under a fix task of its own, as [`{{REVIEW_FIX_DOC}}`]({{REVIEW_FIX_DOC}}) says. That stage is the one exception to the rule above. While it fixes the chosen records, it has one of those records checked out and not the fix task. A stop then follows the six steps for that record, whose `note` names the fix task, and the fix task stays `open`. Once every fix is committed and reviewed, the stage checks out the fix task and the review task together, and a stop then follows the six steps for the fix task.
+
+Each stage saves its work as it goes, so that the prose file and the note can say exactly where it stopped. The refactoring review commits each refactoring separately. The cross-family review writes the reviewer's whole report into its task's prose file before it records any finding. The arbitration writes the verdicts of each batch of findings and objections into their records before it starts the next batch. The fix stage commits each fix separately, and the status of each chosen record in the store says whether it is fixed.
 
 ---
 

@@ -37,6 +37,7 @@ import * as guard from '../src/commands/guard.js';
 import * as threshold from '../src/commands/threshold.js';
 import * as plan from '../src/commands/plan.js';
 import * as crossReview from '../src/commands/cross-review.js';
+import * as reviewModel from '../src/commands/review-model.js';
 
 const logger = createLogger('jtrek');
 
@@ -64,6 +65,10 @@ const COMMANDS = {
     summary: 'check plan values against the plan, print the draft spec, or report each section\'s progress',
   },
   'cross-review': { run: crossReview.run, summary: 'start the cross-family reviewer of a finished feature or plan section' },
+  'review-model': {
+    run: reviewModel.run,
+    summary: 'compare the model a review stage runs on with the one jtrek.json names',
+  },
   agent: { run: agent.run, summary: 'install or verify the agent instructions' },
   // The guard finds its own store from the working directory given in the hook's input. Where there
   // is no store at all, it must exit without output. Running discovery here would throw an error in
@@ -147,8 +152,12 @@ function main(argv) {
 // `findStore`. Anything else thrown inside its `run` arrives here, and the call goes through only
 // because this code returns something other than 2. `R-0025` rev 3 recorded that the guard's main
 // promise is kept by a file the guard does not own.
+//
+// A command returns its exit code, or a promise of it when it has to wait for something without
+// blocking, as `jtrek cross-review` waits for its reviewer. `await` takes either, and an error
+// from such a command arrives in the same `catch` as an error thrown at once.
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   logger.error(error.message);
   process.exitCode = error instanceof UsageError ? USAGE_EXIT : 1;

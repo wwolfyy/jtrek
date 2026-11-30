@@ -7,12 +7,13 @@ argument-hint: "<feature slug> | section <plan slug> [--skip refactor,cross,arbi
 
 This procedure sets up the review of a finished **feature**, or of a finished plan section, before it merges into the main branch. Terms such as **feature**, **feature branch** and **requirement** are defined in [`{{GLOSSARY_DOC}}`]({{GLOSSARY_DOC}}). Run as the Claude Code skill, the invocation names what is reviewed and which stages are skipped: `$ARGUMENTS`.
 
-The agent that writes code makes it work and does not read the coding standards. It writes a failing test and then the least code that passes it, and it cleans up only the code it wrote during the task, as [`{{CODING_DOC}}`]({{CODING_DOC}}) says. Making the code meet the project's coding standards is left to this review. The review has four stages, run in this order, and each stage has a procedure of its own:
+The agent that writes code makes it work and does not read the coding standards. It writes a failing test and then the least code that passes it, and it cleans up only the code it wrote during the task, as [`{{CODING_DOC}}`]({{CODING_DOC}}) says. Making the code meet the project's coding standards is left to this review. The review has four stages, run in this order, and a fifth that runs only when the owner chooses fixes. Each stage has a procedure of its own:
 
-1. **The refactoring review**, in [`{{REVIEW_REFACTOR_DOC}}`]({{REVIEW_REFACTOR_DOC}}). A session that has not seen the writing refactors the code to meet the coding standards and commits.
-2. **The cross-family review**, in [`{{REVIEW_CROSS_DOC}}`]({{REVIEW_CROSS_DOC}}). An agent from a different family of models from the writer's reviews the refactored code against the requirements and the architecture document, and the session records each finding. Part B of this document is that agent's procedure.
-3. **The arbitration**, in [`{{REVIEW_ARBITRATE_DOC}}`]({{REVIEW_ARBITRATE_DOC}}). A session that has not seen the writing checks each finding against the code and gives it a verdict, and it removes no finding.
-4. **The owner's report**, in [`{{REVIEW_REPORT_DOC}}`]({{REVIEW_REPORT_DOC}}). A session writes a report that opens with the merge danger, and the owner's go-ahead is the merge.
+1. **The refactoring review**, in [`{{REVIEW_REFACTOR_DOC}}`]({{REVIEW_REFACTOR_DOC}}). A session that has not seen the writing refactors the code to meet the coding standards and commits. It records each objection that no standard covers, and changes no code for it.
+2. **The cross-family review**, in [`{{REVIEW_CROSS_DOC}}`]({{REVIEW_CROSS_DOC}}). An agent from a different family of models from the writer's reviews the refactored code against the requirements and the architecture document, and the session records each finding. The section "For the cross-family reviewer" at the end of that document is that agent's procedure.
+3. **The arbitration**, in [`{{REVIEW_ARBITRATE_DOC}}`]({{REVIEW_ARBITRATE_DOC}}). A session that has not seen the writing checks each finding and each objection against the code and gives it a verdict, and it removes none of them.
+4. **The owner's report**, in [`{{REVIEW_REPORT_DOC}}`]({{REVIEW_REPORT_DOC}}). A session writes a report that opens with the merge danger. The owner's go-ahead is the merge, or the owner chooses which findings and other changes are fixed first.
+5. **The fixes**, in [`{{REVIEW_FIX_DOC}}`]({{REVIEW_FIX_DOC}}), only when the owner chose them in the report. A session fixes each chosen record through [`{{CODING_DOC}}`]({{CODING_DOC}}), with a failing test first and one commit per record. The fixes are then reviewed in turn: the refactoring review runs a second time over the fix commits, as the final refactoring review, and the cross-family review and the arbitration run again when the fixes changed code or an instruction. The session then lists the fixes for the owner, and the owner's go-ahead on that list is the merge. If the owner chooses more fixes instead, a second fix task runs the same way, and no third one starts unless the owner orders it.
 
 **Each stage runs in a session of its own**, which the owner starts, and each has a task record of its own. There are two reasons for this. A new session has not seen the code being written, which gives the refactoring review and the arbitration the fresh view they need. And a stage that is a record of its own can stop at the hard threshold and resume in the next session, as [`{{SESSION_DOC}}`]({{SESSION_DOC}}) describes for any record. A session that the owner opens with [`{{OPENING_DOC}}`]({{OPENING_DOC}}) to choose the stage still counts as new, because opening a session reads the store and the hand-off and sees no code being written.
 
@@ -24,7 +25,7 @@ This procedure does what has to happen once, before any stage runs. It runs in a
 
 ## Which stages run
 
-Every stage runs unless the owner skips it. The owner skips a stage by naming it after `--skip` in the invocation, as in `/jtrek-review review --skip cross`, or by saying so in another agent. The names are `refactor`, `cross` and `arbitrate`, and several are separated by commas. Skipping the cross-family review also skips the arbitration, because the arbitration checks the cross-family reviewer's findings and there are then none. The owner's report always runs, because the owner's go-ahead is the merge.
+Every stage runs unless the owner skips it. The owner skips a stage by naming it after `--skip` in the invocation, as in `/jtrek-review review --skip cross`, or by saying so in another agent. The names are `refactor`, `cross` and `arbitrate`, and several are separated by commas. The arbitration checks both the refactoring review's objections and the cross-family reviewer's findings, so it runs when either of those stages runs. Skipping both of them also skips the arbitration, because there is then nothing to check. The owner's report always runs, because the owner's go-ahead is the merge. The set-up opens no task for the fix stage, so the fix stage is never named after `--skip`. The report stage opens its task only when the owner chooses fixes.
 
 A stage that is skipped, or that fails to run, leaves the code less reviewed than the owner may assume. The owner's report therefore names it at the top.
 
@@ -34,7 +35,7 @@ A stage that is skipped, or that fails to run, leaves the code less reviewed tha
 
 The owner decides when a feature or a plan section is finished. Then:
 
-- **For a feature**, work on its branch, `feature/<slug>`. The change is everything the branch added since it left the main branch, which `git diff main...HEAD` shows. If the project's main branch has another name, use that name instead of `main`. The requirements are the feature's, which `jtrek query --query "type = 'requirement' AND feature = '<slug>'"` lists.
+- **For a feature**, work on its branch, `feature/<slug>`. The change is everything the branch added since it left the main branch, which `git diff main...HEAD` shows. For a feature whose branch was opened again after an earlier merge, that diff holds only the work done since it was opened again, and the earlier work is not reviewed a second time. If the project's main branch has another name, use that name instead of `main`. The requirements are the feature's, which `jtrek query --query "type = 'requirement' AND feature = '<slug>'"` lists.
 - **For a plan section**, all of its features have merged already, so there is no single branch to diff. Create a branch named `review/<slug>` from the main branch. The change is the current state of every file that the section's feature branches changed. For each of the section's features, `git log --merges --first-parent --grep "feature/<slug>" main` finds the commit that merged it, and `git diff --name-only <commit>^1 <commit>` lists the files it changed. The requirements are those whose `plan` names the section. The section's purpose and its "done when" in [`{{PLAN_DOC}}`]({{PLAN_DOC}}) are read too.
 
 Before going on, check two things:
@@ -50,10 +51,10 @@ If the tests or the gates fail, record each failure as a `bug` record with `jtre
 
 Run `jtrek checkout --new` and write these records:
 
-- **The review task**, a `task` titled "Review of feature `<slug>`" or "Review of plan section `<slug>`", at `open`. Its prose file opens with what is reviewed, the range of commits the change covers, and the stages the owner skipped. It also names `/jtrek-review-report` and [`{{REVIEW_REPORT_DOC}}`]({{REVIEW_REPORT_DOC}}), which run the report. Each stage appends a dated section of its own to this file, headed with the stage's name, and the owner's report goes there as well. The report stage closes this task when the owner gives the go-ahead.
-- **One `task` for each stage that runs**, apart from the report, at `open`. They are titled "Refactoring review of feature `<slug>`", "Cross-family review of feature `<slug>`" and "Arbitration of the findings on feature `<slug>`", with "plan section" in place of "feature" where a section is reviewed. Each prose file names the skill and the procedure that run the stage, such as `/jtrek-review-refactor` and [`{{REVIEW_REFACTOR_DOC}}`]({{REVIEW_REFACTOR_DOC}}), says what the stage is for and which review it belongs to, and ends with a "Where it stands" section that the stage's session appends to.
+- **The review task**, a `task` titled "Review of feature `<slug>`" or "Review of plan section `<slug>`", at `open`. Its prose file opens with what is reviewed, the range of commits the change covers, and the stages the owner skipped. It also names `/jtrek-review-report` and [`{{REVIEW_REPORT_DOC}}`]({{REVIEW_REPORT_DOC}}), which run the report. Each stage appends a dated section of its own to this file, headed with the stage's name, and the owner's report goes there as well. The report stage closes this task when the owner gives the go-ahead, or the fix stage does when the owner chose fixes.
+- **One `task` for each stage that runs**, apart from the report and the fixes, at `open`. They are titled "Refactoring review of feature `<slug>`", "Cross-family review of feature `<slug>`" and "Arbitration of the findings on feature `<slug>`", with "plan section" in place of "feature" where a section is reviewed. Each prose file names the skill and the procedure that run the stage, such as `/jtrek-review-refactor` and [`{{REVIEW_REFACTOR_DOC}}`]({{REVIEW_REFACTOR_DOC}}), says what the stage is for and which review it belongs to, and ends with a "Where it stands" section that the stage's session appends to.
 
-Every one of them takes the section's slug as its `plan`. In `related`, each stage task names the review task under `related_to`, and names the stage task before it under `depends_on`. The review task names every stage task under `depends_on`, because the report is written from what the stages found. A stage the owner skipped gets no task, and the review task's prose file names it.
+Every one of them takes the section's slug as its `plan`. In `related`, each stage task names the review task under `related_to`, and names the task of the stage that runs before it under `depends_on`. The review task names every stage task under `depends_on`, because the report is written from what the stages found. A stage the owner skipped gets no task, and the review task's prose file names it.
 
 Then run `jtrek checkin` and `jtrek build`, and commit on the branch.
 
@@ -63,7 +64,42 @@ Then run `jtrek checkin` and `jtrek build`, and commit on the branch.
 
 Close the session with [`{{HANDOFF_DOC}}`]({{HANDOFF_DOC}}). The hand-off's "Start here" names the stage tasks in the order they run, followed by the review task.
 
-Tell the owner to start a new session for the first stage, rather than resuming this one. The owner either invokes the stage directly, or opens the session with [`{{OPENING_DOC}}`]({{OPENING_DOC}}) and chooses the stage's task, whose prose file names the procedure to follow. In Claude Code, the stages run as `/jtrek-review-refactor`, `/jtrek-review-cross`, `/jtrek-review-arbitrate` and `/jtrek-review-report`, each in a session of its own. A stage the owner decides to skip after this point has its task closed as `abandoned`, with a note saying that the owner skipped it. A stage the owner decides to run after it was skipped gets a task in the session that runs it.
+Tell the owner to start a new session for the first stage, rather than resuming this one. The owner either invokes the stage directly, or opens the session with [`{{OPENING_DOC}}`]({{OPENING_DOC}}) and chooses the stage's task, whose prose file names the procedure to follow. In Claude Code, the stages run as `/jtrek-review-refactor`, `/jtrek-review-cross`, `/jtrek-review-arbitrate` and `/jtrek-review-report`, followed by `/jtrek-review-fix` when the owner chooses fixes, each in a session of its own. A stage the owner decides to skip after this point has its task closed as `abandoned`, with a note saying that the owner skipped it. A stage the owner decides to run after it was skipped gets a task in the session that runs it.
+
+---
+
+## The model each stage runs on
+
+`jtrek.json` may name the model that the session of each stage runs on, in a `review` block:
+
+```json
+"review": {
+  "models": {
+    "refactor": "…",
+    "cross": "…",
+    "arbitrate": "…",
+    "report": "…",
+    "fix": "…",
+    "final-refactor": "…"
+  }
+}
+```
+
+The six keys name the refactoring review, the cross-family review, the arbitration, the owner's report, the fix stage and the final refactoring review. Each key is optional. The key `cross` names the session that runs the cross-family stage. The reviewer which that session starts is named by `model` in the `cross_review` block instead, because `jtrek cross-review` starts that reviewer itself and passes it the model.
+
+jtrek does not start the session of a stage, so it cannot choose the model the session runs on. Each stage's procedure therefore has the session run this command under "Before starting", with the stage's key and the name of the model the session runs on:
+
+```bash
+jtrek review-model --stage arbitrate --model <name>
+```
+
+The command prints the model that the block names for the stage, and it warns on standard error when the session's model is a different one. It exits 0 either way, and it says so when the block names no model for the stage. It warns rather than refuses because the session may have had no way to run on the named model, and a refusal would then stop the review for a reason the session cannot remedy.
+
+- **When the command warns**, the session tells the owner before it does any of the stage's work. The owner either starts the stage again on the named model or tells the session to continue.
+- **Every stage records the model it ran on**, whether or not the command warned. It writes the model into the `note` of the revision that closes its task, where `jtrek query` finds it, and into the section it appends to the review task's prose file.
+- **The owner's report names each stage that ran on a model other than the one named**, beside the stages that did not run.
+
+⚠️ **The session reports its own model, and jtrek cannot verify the report.** The command catches a session that ran on another model and said so. It does not catch a session that named its model wrongly.
 
 ---
 
@@ -80,25 +116,3 @@ Say whether the change is a one-way door, meaning a change that is hard to rever
 - a change to shared test infrastructure, such as the test runner, shared helpers or fixtures.
 
 A test change is a one-way door even though git can revert it, because the danger is that nobody notices it, so it is never reverted. The architecture document names a project's own one-way doors, such as a change to a file format the product stores.
-
----
-
-## Part B — For the cross-family reviewer
-
-This part is the whole of the cross-family reviewer's procedure. Write nothing: no edit, no commit and no record.
-
-**Read:**
-
-- [ ] **The requirements.** For a feature, read every requirement whose `feature` is the feature's slug, with `jtrek query --query "type = 'requirement' AND feature = '<slug>'"`. For a plan section, read every requirement whose `plan` is the section's slug, and the section's purpose and "done when" in [`{{PLAN_DOC}}`]({{PLAN_DOC}}).
-- [ ] **The architecture document.** Read the parts of [`{{ARCHITECTURE_DOC}}`]({{ARCHITECTURE_DOC}}) that name the feature or the section. A part that says it is only designed describes no code yet, so code missing from it is not a defect.
-- [ ] **The change**, as the instruction states it, after the refactoring review.
-
-**Look for each of these.** A finding is a statement that something is wrong, rather than a preference.
-
-- [ ] **The code does not do what a requirement states**, or does more than any requirement states. Behaviour that no requirement states was never agreed to.
-- [ ] **A test cannot detect what it claims to.** Find the test cases that name each requirement. Three kinds of test pass while checking nothing: a test that only restates the implementation, a test that reads a source file as text instead of running the code, and a test that asserts on a mock instead of on what the product does.
-- [ ] **The code departs from the architecture document**, or the document no longer describes the code.
-- [ ] **The code has a defect**, such as a wrong branch, a missing case, an error swallowed, or a value that cannot be what the code assumes.
-- [ ] **For a plan section**: the features do not fit together, or the section does not meet its purpose and its "done when".
-
-**Report** each finding, most serious first. Say what is wrong and where, as a file and line, and name what it breaks: a requirement's id, a part of the architecture document, or the section's purpose. Say how sure the finding is when it rests on something the review could not check. If there is no finding, say so and list what was read. Do not invent a finding to show that the review was thorough.
